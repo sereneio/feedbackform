@@ -1,0 +1,6 @@
+{
+  "name": "The Hollow — Confession Book",
+  "description": "A cursed, candle-lit feedback confession page for the PC browser horror game The Hollow.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

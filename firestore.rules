@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------
+    // Hardened Global Helpers
+    // -----------------------------------------------------------------
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'chatterjeeabhishek912@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser()
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isMatchingRatingPair(rating, label) {
+      return (rating == 1 && label == 'Barely flinched')
+        || (rating == 2 && label == 'Uneasy glances')
+        || (rating == 3 && label == 'Hands were shaking')
+        || (rating == 4 && label == 'Looked behind me')
+        || (rating == 5 && label == "I'm never sleeping again");
+    }
+
+    function isValidConfession(data) {
+      return data.keys().hasAll([
+          'name',
+          'rating',
+          'ratingLabel',
+          'feedback',
+          'improvements',
+          'submittedAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'rating',
+          'ratingLabel',
+          'feedback',
+          'improvements',
+          'submittedAt'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.ratingLabel is string
+        && data.ratingLabel.size() >= 1
+        && data.ratingLabel.size() <= 40
+        && isMatchingRatingPair(data.rating, data.ratingLabel)
+        && data.feedback is string
+        && data.feedback.size() <= 2000
+        && data.improvements is string
+        && data.improvements.size() <= 2000
+        && data.submittedAt is timestamp
+        && data.submittedAt == request.time;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.role is string
+        && data.role.size() == 5
+        && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    // -----------------------------------------------------------------
+    // /confessions/{confessionId}
+    // Public players can submit validated immutable confessions.
+    // Only verified admins can read, list, or delete submissions.
+    // -----------------------------------------------------------------
+    match /confessions/{confessionId} {
+      allow get: if isValidId(confessionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(confessionId) && isValidConfession(incoming());
+      allow update: if false;
+      allow delete: if isValidId(confessionId) && isAdmin();
+    }
+
+    // -----------------------------------------------------------------
+    // /admins/{userId}
+    // Trusted admin allowlist. No self-escalation permitted.
+    // -----------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isValidId(userId)
+        && (isAdmin() || (isVerifiedUser() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminUser(incoming());
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+  }
+}

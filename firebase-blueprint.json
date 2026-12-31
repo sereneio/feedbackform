@@ -1,0 +1,91 @@
+{
+  "entities": {
+    "Confession": {
+      "title": "Confession",
+      "description": "A player feedback submission from The Hollow confession book. Publicly creatable with strict validation; readable and deletable only by verified admins.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Player name or alias entered in 'Who dares to speak?'"
+        },
+        "rating": {
+          "type": "integer",
+          "enum": [1, 2, 3, 4, 5],
+          "description": "Candle fear rating from 1 (Barely flinched) to 5 (I'm never sleeping again)."
+        },
+        "ratingLabel": {
+          "type": "string",
+          "enum": [
+            "Barely flinched",
+            "Uneasy glances",
+            "Hands were shaking",
+            "Looked behind me",
+            "I'm never sleeping again"
+          ],
+          "maxLength": 40,
+          "description": "Human-readable label corresponding to the selected candle rating."
+        },
+        "feedback": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional response to 'Tell me what you saw in The Hollow'."
+        },
+        "improvements": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional response to 'What should we change before she returns?'."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-enforced timestamp matching request.time."
+        }
+      },
+      "required": [
+        "name",
+        "rating",
+        "ratingLabel",
+        "feedback",
+        "improvements",
+        "submittedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Allowlisted admin record granting read/delete access to confessions.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Verified email address of the admin."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 16,
+          "description": "Assigned role label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-enforced creation timestamp."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/confessions/{confessionId}": {
+      "schema": { "$ref": "#/entities/Confession" },
+      "description": "Immutable player confessions submitted from The Hollow feedback page."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted admin allowlist documents keyed by Firebase Auth UID."
+    }
+  }
+}
