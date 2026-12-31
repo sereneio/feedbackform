@@ -1340,9 +1340,13 @@ body.flashes-off .type-cursor {
 }
 
 .ledger-entry-email {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   font-size: 1.12rem;
   color: var(--bone-dim);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   word-break: break-all;
 }
 
@@ -1354,6 +1358,101 @@ body.flashes-off .type-cursor {
 
 .ledger-entry-email a:hover {
   color: var(--bone);
+}
+
+.verified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  font-family: var(--font-body);
+  font-size: 0.96rem;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  color: #8ee0a2;
+  background: rgba(54, 130, 74, 0.2);
+  border: 1px solid rgba(114, 210, 140, 0.45);
+  text-transform: uppercase;
+}
+
+.verify-email-box {
+  padding: 12px 14px;
+  background: var(--bg-input);
+  border: 1px solid rgba(232, 223, 209, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.verify-email-box.is-verified {
+  border-color: rgba(114, 210, 140, 0.45);
+  background: rgba(20, 42, 26, 0.28);
+}
+
+.verify-email-box.is-invalid {
+  border-color: var(--blood-bright);
+  box-shadow: 0 0 0 1px rgba(224, 58, 58, 0.35);
+}
+
+.verify-email-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.verify-email-address {
+  font-size: 1.32rem;
+  color: var(--bone);
+  word-break: break-all;
+}
+
+.verify-email-hint {
+  margin: 0;
+  font-size: 1.12rem;
+  color: var(--bone-dim);
+  line-height: 1.35;
+}
+
+.verify-email-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.verify-email-btn {
+  appearance: none;
+  min-height: 40px;
+  padding: 8px 16px;
+  background: rgba(240, 140, 46, 0.14);
+  border: 1px solid rgba(240, 140, 46, 0.65);
+  color: #ffbe66;
+  font-family: var(--font-body);
+  font-size: 1.2rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.verify-email-btn:hover:not(:disabled) {
+  background: rgba(240, 140, 46, 0.26);
+  border-color: var(--candle);
+  color: var(--bone);
+}
+
+.verify-email-btn:focus-visible {
+  outline: 2px solid var(--candle);
+  outline-offset: 2px;
+}
+
+.verify-email-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .confirm-delete-row {

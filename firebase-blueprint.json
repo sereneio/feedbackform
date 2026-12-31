@@ -13,8 +13,19 @@
         },
         "email": {
           "type": "string",
+          "minLength": 3,
           "maxLength": 254,
-          "description": "Optional reviewer email address so the team can see who left feedback."
+          "description": "Required verified reviewer email matching request.auth.token.email."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Always true; enforced against request.auth.token.email_verified."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the verified reviewer matching request.auth.uid."
         },
         "rating": {
           "type": "integer",
@@ -51,6 +62,9 @@
       },
       "required": [
         "name",
+        "email",
+        "emailVerified",
+        "authorUid",
         "rating",
         "ratingLabel",
         "feedback",

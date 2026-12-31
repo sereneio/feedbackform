@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db } from './firebase';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import { auth, db, googleProvider } from './firebase';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
 import {
-  EMAIL_MAX_LENGTH,
   FORMSPREE_ENDPOINT,
   GAME_URL,
   NAME_MAX_LENGTH,
@@ -27,7 +32,9 @@ export default function App() {
   const [noticeDismissed, setNoticeDismissed] = useState(false);
 
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isVerifyingEmail, setIsVerifyingEmail] = useState(false);
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [feedback, setFeedback] = useState('');
@@ -46,10 +53,13 @@ export default function App() {
   const [endingNunMode, setEndingNunMode] = useState<'none' | 'flash' | 'soft'>('none');
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
-  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const verifyEmailBtnRef = useRef<HTMLButtonElement | null>(null);
   const candleRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const timersRef = useRef<number[]>([]);
   const typeIntervalRef = useRef<number | null>(null);
+
+  const verifiedEmail =
+    authUser && authUser.emailVerified && authUser.email ? authUser.email : '';
 
   const {
     soundEnabled,
@@ -58,6 +68,17 @@ export default function App() {
     dimForEnding,
     restoreAfterEnding,
   } = useAmbientAudio();
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setAuthUser(nextUser);
+      setAuthReady(true);
+      if (nextUser?.emailVerified && nextUser.email) {
+        setEmailError('');
+      }
+    });
+    return unsub;
+  }, []);
 
   useEffect(() => {
     document.body.classList.toggle('flashes-off', !flashesEnabled);
@@ -74,7 +95,7 @@ export default function App() {
 
   const completedCount =
     (name.trim().length > 0 ? 1 : 0) +
-    (email.trim().length > 0 ? 1 : 0) +
+    (verifiedEmail.length > 0 ? 1 : 0) +
     (rating >= 1 ? 1 : 0) +
     (feedback.trim().length > 0 ? 1 : 0) +
     (improvements.trim().length > 0 ? 1 : 0);
@@ -82,6 +103,45 @@ export default function App() {
   const triggerShake = (target: 'name' | 'email' | 'rating') => {
     setShakeTarget(null);
     window.requestAnimationFrame(() => setShakeTarget(target));
+  };
+
+  const handleVerifyEmail = async (forceAccountPicker = false) => {
+    if (isVerifyingEmail) return;
+    setEmailError('');
+    setIsVerifyingEmail(true);
+    try {
+      googleProvider.setCustomParameters(
+        forceAccountPicker ? { prompt: 'select_account' } : {}
+      );
+      const result = await signInWithPopup(auth, googleProvider);
+      if (!result.user.emailVerified || !result.user.email) {
+        setEmailError('That Google account does not have a verified email.');
+      }
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setEmailError('Verification cancelled. Please verify your email to continue.');
+      } else if (code === 'auth/popup-blocked') {
+        setEmailError('Popup was blocked by your browser. Allow popups and try again.');
+      } else {
+        setEmailError(
+          error instanceof Error
+            ? error.message
+            : 'Could not verify your email right now. Please try again.'
+        );
+      }
+    } finally {
+      setIsVerifyingEmail(false);
+    }
+  };
+
+  const handleSwitchEmail = async () => {
+    setEmailError('');
+    await signOut(auth);
+    void handleVerifyEmail(true);
   };
 
   const validate = (): boolean => {
@@ -98,15 +158,11 @@ export default function App() {
       valid = false;
     }
 
-    const trimmedEmail = email.trim();
-    if (
-      trimmedEmail.length > 0 &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
-    ) {
-      setEmailError('Enter a valid email address, or leave this blank.');
+    if (!verifiedEmail) {
+      setEmailError('Verify your email with Google before sealing your confession.');
       if (valid) {
         triggerShake('email');
-        emailInputRef.current?.focus();
+        verifyEmailBtnRef.current?.focus();
       }
       valid = false;
     }
@@ -172,16 +228,27 @@ export default function App() {
     if (!validate()) return;
 
     const trimmedName = name.trim().slice(0, NAME_MAX_LENGTH);
-    const trimmedEmail = email.trim().slice(0, EMAIL_MAX_LENGTH);
     const trimmedFeedback = feedback.trim().slice(0, TEXT_MAX_LENGTH);
     const trimmedImprovements = improvements.trim().slice(0, TEXT_MAX_LENGTH);
     const ratingLabel = RATING_LABELS[rating - 1];
+
+    if (!authUser || !authUser.emailVerified || !authUser.email) {
+      setEmailError('Verify your email with Google before sealing your confession.');
+      triggerShake('email');
+      verifyEmailBtnRef.current?.focus();
+      return;
+    }
+
+    const activeEmail = authUser.email;
+    const activeUid = authUser.uid;
 
     setIsSubmitting(true);
     try {
       await addDoc(collection(db, 'confessions'), {
         name: trimmedName,
-        email: trimmedEmail,
+        email: activeEmail,
+        emailVerified: true,
+        authorUid: activeUid,
         rating,
         ratingLabel,
         feedback: trimmedFeedback,
@@ -199,7 +266,8 @@ export default function App() {
           },
           body: JSON.stringify({
             name: trimmedName,
-            email: trimmedEmail,
+            email: activeEmail,
+            email_verified: true,
             rating,
             rating_label: ratingLabel,
             feedback: trimmedFeedback,
@@ -260,7 +328,6 @@ export default function App() {
     setEndingShowActions(false);
     setEndingNunMode('none');
     setName('');
-    setEmail('');
     setRating(0);
     setHoveredRating(0);
     setFeedback('');
@@ -424,33 +491,64 @@ export default function App() {
                     </p>
                   </div>
 
-                  {/* 2. Email (optional) */}
+                  {/* 2. Verified Email (required) */}
                   <div className="form-group">
-                    <label className="field-label" htmlFor="player-email">
-                      <span>2. Where can we reach you?</span>
-                      <span className="field-meta">Optional</span>
-                    </label>
-                    <input
-                      ref={emailInputRef}
-                      type="email"
-                      id="player-email"
-                      name="email"
-                      inputMode="email"
-                      className={`field-input ${emailError ? 'is-invalid' : ''} ${
-                        shakeTarget === 'email' ? 'is-shaking' : ''
-                      }`}
-                      autoComplete="email"
-                      maxLength={EMAIL_MAX_LENGTH}
-                      value={email}
-                      onChange={(e) => {
-                        setEmail(e.target.value);
-                        if (emailError) {
-                          setEmailError('');
-                        }
-                      }}
-                      placeholder="you@example.com"
+                    <div className="field-label" id="player-email-label">
+                      <span>2. Verify your email</span>
+                      <span className="field-meta field-meta--required">Required</span>
+                    </div>
+                    <div
+                      className={`verify-email-box ${verifiedEmail ? 'is-verified' : ''} ${
+                        emailError ? 'is-invalid' : ''
+                      } ${shakeTarget === 'email' ? 'is-shaking' : ''}`}
+                      role="group"
+                      aria-labelledby="player-email-label"
                       aria-describedby="email-error"
-                    />
+                    >
+                      {!authReady ? (
+                        <p className="verify-email-hint">Checking verification status...</p>
+                      ) : verifiedEmail ? (
+                        <>
+                          <div className="verify-email-info">
+                            <span className="verify-email-address">{verifiedEmail}</span>
+                            <span className="verify-email-hint">
+                              <span className="verified-badge">✓ Verified</span>
+                            </span>
+                          </div>
+                          <div className="verify-email-actions">
+                            <button
+                              type="button"
+                              className="util-btn"
+                              disabled={isVerifyingEmail}
+                              onClick={() => void handleSwitchEmail()}
+                            >
+                              Switch
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="verify-email-info">
+                            <p className="verify-email-hint">
+                              Sign in with Google to prove you own your email. Your response
+                              will be tied to this verified address.
+                            </p>
+                          </div>
+                          <div className="verify-email-actions">
+                            <button
+                              ref={verifyEmailBtnRef}
+                              type="button"
+                              id="verify-email-btn"
+                              className="verify-email-btn"
+                              disabled={isVerifyingEmail}
+                              onClick={() => void handleVerifyEmail(false)}
+                            >
+                              {isVerifyingEmail ? 'Verifying...' : 'Verify with Google'}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
                     <p
                       id="email-error"
                       className={`field-error ${emailError ? 'is-visible' : ''}`}

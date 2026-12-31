@@ -47,16 +47,19 @@ service cloud.firestore {
         || (rating == 5 && label == "I'm never sleeping again");
     }
 
-    function isValidOptionalEmail(value) {
+    function isValidVerifiedEmail(value) {
       return value is string
+        && value.size() >= 3
         && value.size() <= 254
-        && (value.size() == 0
-          || value.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$'));
+        && value.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$');
     }
 
     function isValidConfession(data) {
       return data.keys().hasAll([
           'name',
+          'email',
+          'emailVerified',
+          'authorUid',
           'rating',
           'ratingLabel',
           'feedback',
@@ -66,6 +69,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'name',
           'email',
+          'emailVerified',
+          'authorUid',
           'rating',
           'ratingLabel',
           'feedback',
@@ -75,7 +80,10 @@ service cloud.firestore {
         && data.name is string
         && data.name.size() >= 1
         && data.name.size() <= 80
-        && (!('email' in data) || isValidOptionalEmail(data.email))
+        && isValidVerifiedEmail(data.email)
+        && data.emailVerified is bool
+        && data.emailVerified == true
+        && isValidId(data.authorUid)
         && data.rating is int
         && data.rating >= 1
         && data.rating <= 5
@@ -106,13 +114,18 @@ service cloud.firestore {
 
     // -----------------------------------------------------------------
     // /confessions/{confessionId}
-    // Public players can submit validated immutable confessions.
-    // Only verified admins can read, list, or delete submissions.
+    // Only signed-in users with verified email can submit confessions
+    // bound to their own email and UID. Only admins can read/list/delete.
     // -----------------------------------------------------------------
     match /confessions/{confessionId} {
       allow get: if isValidId(confessionId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isValidId(confessionId) && isValidConfession(incoming());
+      allow create: if isValidId(confessionId)
+        && isVerifiedUser()
+        && isValidConfession(incoming())
+        && incoming().email == request.auth.token.email
+        && incoming().emailVerified == true
+        && incoming().authorUid == request.auth.uid;
       allow update: if false;
       allow delete: if isValidId(confessionId) && isAdmin();
     }

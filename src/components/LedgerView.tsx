@@ -27,6 +27,7 @@ interface ConfessionRecord {
   id: string;
   name: string;
   email: string;
+  emailVerified: boolean;
   rating: number;
   ratingLabel: string;
   feedback: string;
@@ -159,6 +160,7 @@ export function LedgerView({ onBack }: LedgerViewProps) {
           id: d.id,
           name: String(data.name ?? 'Unnamed'),
           email: String(data.email ?? '').trim(),
+          emailVerified: Boolean(data.emailVerified),
           rating: Number(data.rating ?? 0),
           ratingLabel: String(data.ratingLabel ?? ''),
           feedback: String(data.feedback ?? ''),
@@ -252,11 +254,12 @@ export function LedgerView({ onBack }: LedgerViewProps) {
   }, [entries]);
 
   const handleExportCsv = () => {
-    const headers = ['Date', 'Name', 'Email', 'Rating', 'Rating Label', 'What they saw', 'Improvements'];
+    const headers = ['Date', 'Name', 'Email', 'Verified', 'Rating', 'Rating Label', 'What they saw', 'Improvements'];
     const rows = filteredEntries.map((item) => [
       formatDate(item.submittedAt),
       item.name,
       item.email,
+      item.emailVerified ? 'Yes' : 'No',
       item.rating,
       item.ratingLabel,
       item.feedback,
@@ -439,9 +442,14 @@ export function LedgerView({ onBack }: LedgerViewProps) {
                         </p>
                         <p className="ledger-entry-email">
                           {entry.email ? (
-                            <a href={`mailto:${entry.email}`}>{entry.email}</a>
+                            <>
+                              <a href={`mailto:${entry.email}`}>{entry.email}</a>
+                              {entry.emailVerified && (
+                                <span className="verified-badge">✓ Verified</span>
+                              )}
+                            </>
                           ) : (
-                            <span>No email provided</span>
+                            <span>No email provided (legacy)</span>
                           )}
                         </p>
                       </div>
