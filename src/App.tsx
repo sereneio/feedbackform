@@ -3,6 +3,7 @@ import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
 import {
+  EMAIL_MAX_LENGTH,
   FORMSPREE_ENDPOINT,
   GAME_URL,
   NAME_MAX_LENGTH,
@@ -26,16 +27,18 @@ export default function App() {
   const [noticeDismissed, setNoticeDismissed] = useState(false);
 
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [improvements, setImprovements] = useState('');
 
   const [nameError, setNameError] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [ratingError, setRatingError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [shakeTarget, setShakeTarget] = useState<'name' | 'rating' | null>(null);
+  const [shakeTarget, setShakeTarget] = useState<'name' | 'email' | 'rating' | null>(null);
 
   const [endingActive, setEndingActive] = useState(false);
   const [endingText, setEndingText] = useState('');
@@ -43,6 +46,7 @@ export default function App() {
   const [endingNunMode, setEndingNunMode] = useState<'none' | 'flash' | 'soft'>('none');
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
   const candleRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const timersRef = useRef<number[]>([]);
   const typeIntervalRef = useRef<number | null>(null);
@@ -70,11 +74,12 @@ export default function App() {
 
   const completedCount =
     (name.trim().length > 0 ? 1 : 0) +
+    (email.trim().length > 0 ? 1 : 0) +
     (rating >= 1 ? 1 : 0) +
     (feedback.trim().length > 0 ? 1 : 0) +
     (improvements.trim().length > 0 ? 1 : 0);
 
-  const triggerShake = (target: 'name' | 'rating') => {
+  const triggerShake = (target: 'name' | 'email' | 'rating') => {
     setShakeTarget(null);
     window.requestAnimationFrame(() => setShakeTarget(target));
   };
@@ -82,6 +87,7 @@ export default function App() {
   const validate = (): boolean => {
     let valid = true;
     setNameError('');
+    setEmailError('');
     setRatingError('');
 
     const trimmedName = name.trim();
@@ -89,6 +95,19 @@ export default function App() {
       setNameError('The ledger refuses an unnamed soul. Speak your name.');
       triggerShake('name');
       nameInputRef.current?.focus();
+      valid = false;
+    }
+
+    const trimmedEmail = email.trim();
+    if (
+      trimmedEmail.length > 0 &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+    ) {
+      setEmailError('Enter a valid email address, or leave this blank.');
+      if (valid) {
+        triggerShake('email');
+        emailInputRef.current?.focus();
+      }
       valid = false;
     }
 
@@ -153,6 +172,7 @@ export default function App() {
     if (!validate()) return;
 
     const trimmedName = name.trim().slice(0, NAME_MAX_LENGTH);
+    const trimmedEmail = email.trim().slice(0, EMAIL_MAX_LENGTH);
     const trimmedFeedback = feedback.trim().slice(0, TEXT_MAX_LENGTH);
     const trimmedImprovements = improvements.trim().slice(0, TEXT_MAX_LENGTH);
     const ratingLabel = RATING_LABELS[rating - 1];
@@ -161,6 +181,7 @@ export default function App() {
     try {
       await addDoc(collection(db, 'confessions'), {
         name: trimmedName,
+        email: trimmedEmail,
         rating,
         ratingLabel,
         feedback: trimmedFeedback,
@@ -178,6 +199,7 @@ export default function App() {
           },
           body: JSON.stringify({
             name: trimmedName,
+            email: trimmedEmail,
             rating,
             rating_label: ratingLabel,
             feedback: trimmedFeedback,
@@ -238,11 +260,13 @@ export default function App() {
     setEndingShowActions(false);
     setEndingNunMode('none');
     setName('');
+    setEmail('');
     setRating(0);
     setHoveredRating(0);
     setFeedback('');
     setImprovements('');
     setNameError('');
+    setEmailError('');
     setRatingError('');
     setSubmitError('');
     restoreAfterEnding();
@@ -400,13 +424,50 @@ export default function App() {
                     </p>
                   </div>
 
-                  {/* 2. Rating (5 pixel candles) */}
+                  {/* 2. Email (optional) */}
+                  <div className="form-group">
+                    <label className="field-label" htmlFor="player-email">
+                      <span>2. Where can we reach you?</span>
+                      <span className="field-meta">Optional</span>
+                    </label>
+                    <input
+                      ref={emailInputRef}
+                      type="email"
+                      id="player-email"
+                      name="email"
+                      inputMode="email"
+                      className={`field-input ${emailError ? 'is-invalid' : ''} ${
+                        shakeTarget === 'email' ? 'is-shaking' : ''
+                      }`}
+                      autoComplete="email"
+                      maxLength={EMAIL_MAX_LENGTH}
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (emailError) {
+                          setEmailError('');
+                        }
+                      }}
+                      placeholder="you@example.com"
+                      aria-describedby="email-error"
+                    />
+                    <p
+                      id="email-error"
+                      className={`field-error ${emailError ? 'is-visible' : ''}`}
+                      role="alert"
+                      aria-live="assertive"
+                    >
+                      {emailError ? `! ${emailError}` : ''}
+                    </p>
+                  </div>
+
+                  {/* 3. Rating (5 pixel candles) */}
                   <fieldset
                     className="form-group candles-fieldset"
                     aria-describedby="rating-error"
                   >
                     <legend className="field-label">
-                      <span>2. How deeply did she haunt you?</span>
+                      <span>3. How deeply did she haunt you?</span>
                       <span className="field-meta field-meta--required">Required</span>
                     </legend>
 
@@ -478,10 +539,10 @@ export default function App() {
                     </p>
                   </fieldset>
 
-                  {/* 3. Feedback */}
+                  {/* 4. Feedback */}
                   <div className="form-group">
                     <label className="field-label" htmlFor="player-feedback">
-                      <span>3. Tell me what you saw in The Hollow</span>
+                      <span>4. Tell me what you saw in The Hollow</span>
                       <span className="field-meta">Optional</span>
                     </label>
                     <textarea
@@ -496,10 +557,10 @@ export default function App() {
                     />
                   </div>
 
-                  {/* 4. Improvements */}
+                  {/* 5. Improvements */}
                   <div className="form-group">
                     <label className="field-label" htmlFor="player-improvements">
-                      <span>4. What should we change before she returns?</span>
+                      <span>5. What should we change before she returns?</span>
                       <span className="field-meta">Optional</span>
                     </label>
                     <textarea

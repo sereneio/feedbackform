@@ -1339,6 +1339,23 @@ body.flashes-off .type-cursor {
   color: var(--bone-dim);
 }
 
+.ledger-entry-email {
+  margin: 3px 0 0;
+  font-size: 1.12rem;
+  color: var(--bone-dim);
+  word-break: break-all;
+}
+
+.ledger-entry-email a {
+  color: var(--ember, #ffbe66);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ledger-entry-email a:hover {
+  color: var(--bone);
+}
+
 .confirm-delete-row {
   display: flex;
   align-items: center;

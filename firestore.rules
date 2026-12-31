@@ -47,6 +47,13 @@ service cloud.firestore {
         || (rating == 5 && label == "I'm never sleeping again");
     }
 
+    function isValidOptionalEmail(value) {
+      return value is string
+        && value.size() <= 254
+        && (value.size() == 0
+          || value.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$'));
+    }
+
     function isValidConfession(data) {
       return data.keys().hasAll([
           'name',
@@ -58,6 +65,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'name',
+          'email',
           'rating',
           'ratingLabel',
           'feedback',
@@ -67,6 +75,7 @@ service cloud.firestore {
         && data.name is string
         && data.name.size() >= 1
         && data.name.size() <= 80
+        && (!('email' in data) || isValidOptionalEmail(data.email))
         && data.rating is int
         && data.rating >= 1
         && data.rating <= 5

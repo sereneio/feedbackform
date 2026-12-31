@@ -26,6 +26,7 @@ import { ADMIN_EMAIL, RATING_LABELS } from '../constants';
 interface ConfessionRecord {
   id: string;
   name: string;
+  email: string;
   rating: number;
   ratingLabel: string;
   feedback: string;
@@ -157,6 +158,7 @@ export function LedgerView({ onBack }: LedgerViewProps) {
         return {
           id: d.id,
           name: String(data.name ?? 'Unnamed'),
+          email: String(data.email ?? '').trim(),
           rating: Number(data.rating ?? 0),
           ratingLabel: String(data.ratingLabel ?? ''),
           feedback: String(data.feedback ?? ''),
@@ -228,6 +230,7 @@ export function LedgerView({ onBack }: LedgerViewProps) {
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
+        item.email.toLowerCase().includes(q) ||
         item.feedback.toLowerCase().includes(q) ||
         item.improvements.toLowerCase().includes(q) ||
         item.ratingLabel.toLowerCase().includes(q)
@@ -249,10 +252,11 @@ export function LedgerView({ onBack }: LedgerViewProps) {
   }, [entries]);
 
   const handleExportCsv = () => {
-    const headers = ['Date', 'Name', 'Rating', 'Rating Label', 'What they saw', 'Improvements'];
+    const headers = ['Date', 'Name', 'Email', 'Rating', 'Rating Label', 'What they saw', 'Improvements'];
     const rows = filteredEntries.map((item) => [
       formatDate(item.submittedAt),
       item.name,
+      item.email,
       item.rating,
       item.ratingLabel,
       item.feedback,
@@ -370,7 +374,7 @@ export function LedgerView({ onBack }: LedgerViewProps) {
                 className="field-input ledger-search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search name, sightings, or suggestions..."
+                placeholder="Search name, email, sightings, or suggestions..."
                 aria-label="Search confessions"
               />
               <div className="ledger-filter-row" role="group" aria-label="Filter by candle rating">
@@ -432,6 +436,13 @@ export function LedgerView({ onBack }: LedgerViewProps) {
                           </span>
                           <span aria-hidden="true"> · </span>
                           <span>{formatDate(entry.submittedAt)}</span>
+                        </p>
+                        <p className="ledger-entry-email">
+                          {entry.email ? (
+                            <a href={`mailto:${entry.email}`}>{entry.email}</a>
+                          ) : (
+                            <span>No email provided</span>
+                          )}
                         </p>
                       </div>
                       <div className="ledger-entry-delete">

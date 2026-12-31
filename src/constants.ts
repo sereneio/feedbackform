@@ -18,4 +18,5 @@ export const RATING_LABELS = [
 // Validation bounds synchronized verbatim with firebase-blueprint.json & firestore.rules
 export const NAME_MIN_LENGTH = 1;
 export const NAME_MAX_LENGTH = 80;
+export const EMAIL_MAX_LENGTH = 254;
 export const TEXT_MAX_LENGTH = 2000;
